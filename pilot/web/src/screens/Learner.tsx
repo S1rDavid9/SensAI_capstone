@@ -1,9 +1,56 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, load, save, serverNow, syncClock } from "../api";
-import Mascot from "../components/Mascot";
+import Mascot, { type Mood } from "../components/Mascot";
 import { CHECKIN_CHOICES } from "../states";
 
-type Support = { message: string; hint: string | null };
+type Support = { message: string; hint: string | null; badge?: string };
+type Decision = {
+  mode: string; state: string; state_source: string; raw_action: string; action: string;
+  guardrail: string | null; model: string; level: number; next_level: number | null;
+  next_kind: string | null; badge: string | null;
+};
+
+// Sensei Ryu's face follows what SensAI is doing.
+const MOOD_FOR: Record<string, Mood> = {
+  harder: "cheering", easier: "gentle", new_type: "hello", hint: "thinking", encourage: "gentle",
+  challenge: "cheering", simpler: "gentle", new_topic: "cheering", practise: "gentle", top_level: "cheering",
+};
+
+// Presenter view (?demo=1): shows the classifier's state and the DQN's action
+// after every answer, for demonstrations. Learners never see it.
+const ACTION_TEXT: Record<string, string> = {
+  increase_difficulty: "make it harder",
+  decrease_difficulty: "make it easier",
+  change_task_type: "switch puzzle type",
+  offer_hint: "show a hint",
+  add_encouragement: "encourage",
+  introduce_challenge: "give a challenge",
+  repeat_simplified: "simpler, same type",
+  advance_topic: "move to a new topic",
+};
+const STATE_TEXT: Record<string, string> = {
+  on_task: "On task", rushing: "Rushing", struggling: "Struggling", stuck: "Stuck",
+};
+function demoStateLabel(d: Decision) {
+  if (d.mode === "adaptive" && d.state === "rushing") return "Under-challenged";
+  return STATE_TEXT[d.state] ?? d.state;
+}
+const KIND_TEXT: Record<string, string> = {
+  arithmetic: "sum", missing_number: "missing number", word_problem: "word problem",
+  number_pattern: "number pattern", shape_pattern: "shape pattern", letter_pattern: "letter pattern",
+  odd_one_out: "odd one out",
+};
+function isDemo(): boolean {
+  try {
+    if (new URLSearchParams(window.location.search).has("demo")) {
+      sessionStorage.setItem("sensai.demo", "1");
+      return true;
+    }
+    return sessionStorage.getItem("sensai.demo") === "1";
+  } catch {
+    return new URLSearchParams(window.location.search).has("demo");
+  }
+}
 
 type Question = {
   id: string;
@@ -33,7 +80,8 @@ export default function Learner() {
   const [hint, setHint] = useState<string | null>(null);
   const [support, setSupport] = useState<Support | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
-  const [feedback, setFeedback] = useState<{ correct: boolean; correctAnswer: string; checkinDue: boolean; finished: boolean } | null>(null);
+  const [feedback, setFeedback] = useState<{ correct: boolean; correctAnswer: string; checkinDue: boolean; finished: boolean; decision?: Decision } | null>(null);
+  const [demo] = useState(isDemo);
   const [codeInput, setCodeInput] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -159,7 +207,7 @@ export default function Learner() {
       if (res.resumed) await loadQuestion(a);
       else setPhase("welcome");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Couldn't connect. Tell the researcher.");
+      setError(err instanceof ApiError ? err.message : "Could not connect. Tell the researcher.");
     } finally {
       setBusy(false);
     }
@@ -210,7 +258,7 @@ export default function Learner() {
     const responseTime = Math.round(performance.now() - shownAt.current);
     logEvent("input_changed", question.index, { keystrokes: keystrokes.current, deletions: deletions.current });
     try {
-      const res = await api<{ correct: boolean; correct_answer: string; checkin_due: boolean; finished: boolean }>(
+      const res = await api<{ correct: boolean; correct_answer: string; checkin_due: boolean; finished: boolean; decision?: Decision }>(
         "/api/learner/answer",
         {
           ...auth,
@@ -222,10 +270,10 @@ export default function Learner() {
           answered_client_ms: serverNow(),
         },
       );
-      setFeedback({ correct: res.correct, correctAnswer: res.correct_answer, checkinDue: res.checkin_due, finished: res.finished });
+      setFeedback({ correct: res.correct, correctAnswer: res.correct_answer, checkinDue: res.checkin_due, finished: res.finished, decision: res.decision });
       setPhase("feedback");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Couldn't save that answer. Try again.");
+      setError(err instanceof ApiError ? err.message : "Could not save that answer. Try again.");
     } finally {
       setBusy(false);
     }
@@ -281,19 +329,19 @@ export default function Learner() {
         <div className="card center pop">
           <div className="speaker">
             <Mascot mood="hello" size={110} />
-            <p className="bubble">I'm Sensei Ryu! Let's do some puzzles together.</p>
+            <p className="bubble">I am Sensei Ryu! We will do some puzzles together.</p>
           </div>
           <p className="lead">
             {adaptive
-              ? <>You'll do {nQuestions} puzzles: sums, number patterns, shapes and letters. I'll pick each one to suit how you're doing.</>
-              : <>You'll see {nQuestions} puzzles: sums, number patterns, shapes and letters. They start easy and get harder.</>}
+              ? <>You will do {nQuestions} puzzles: sums, number patterns, shapes and letters. I will pick each one to suit how you are doing.</>
+              : <>You will see {nQuestions} puzzles: sums, number patterns, shapes and letters. They start easy and get harder.</>}
           </p>
           <ul className="rules">
-            <li><span aria-hidden>🌱</span> Take your time. This is not a test and there's no score.</li>
-            <li><span aria-hidden>💡</span> If you're not sure, press <b>Need a hint?</b></li>
-            <li><span aria-hidden>🙂</span> Now and then I'll ask how it's going.</li>
+            <li><span aria-hidden>🌱</span> Take your time. This is not a test and there is no score.</li>
+            <li><span aria-hidden>💡</span> If you are not sure, press <b>Need a hint?</b></li>
+            <li><span aria-hidden>🙂</span> Now and then I will ask how it is going.</li>
           </ul>
-          <button className="big" onClick={() => auth && loadQuestion(auth)}>Let's go!</button>
+          <button className="big" onClick={() => auth && loadQuestion(auth)}>Start!</button>
         </div>
       )}
 
@@ -301,8 +349,10 @@ export default function Learner() {
         <form className="card question pop" key={question.id} onSubmit={submit}>
           {support && (
             <div className="speaker small">
-              <Mascot mood={support.hint ? "thinking" : "cheering"} size={64} />
-              <p className="bubble">{support.message}</p>
+              <Mascot mood={MOOD_FOR[support.badge ?? ""] ?? (support.hint ? "thinking" : "cheering")} size={64} />
+              <div>
+                <p className="bubble">{support.message}</p>
+              </div>
             </div>
           )}
           <p className="instruction">{question.instruction}</p>
@@ -353,12 +403,13 @@ export default function Learner() {
           ) : (
             <>
               <h2>Not quite</h2>
-              <p className="lead">The answer was <b className="answer-reveal">{feedback.correctAnswer}</b>. You'll get the next one!</p>
+              <p className="lead">The answer was <b className="answer-reveal">{feedback.correctAnswer}</b>. You will get the next one!</p>
             </>
           )}
           <button className="big" onClick={next} autoFocus>
             {feedback.finished && !feedback.checkinDue ? "Finish" : "Next"}
           </button>
+          {demo && feedback.decision && <DecisionStrip d={feedback.decision} />}
         </div>
       )}
 
@@ -368,7 +419,7 @@ export default function Learner() {
             <Mascot mood="thinking" size={90} />
             <p className="bubble">How is it going?</p>
           </div>
-          <p className="muted">Pick the one that fits best. There's no wrong answer.</p>
+          <p className="muted">Pick the one that fits best. There is no wrong answer.</p>
           <div className="faces">
             {CHECKIN_CHOICES.map((c) => (
               <button key={c.choice} className="face" onClick={() => checkin(c.choice)}>
@@ -401,11 +452,52 @@ export default function Learner() {
           ) : (
             <>
               <h1>All done!</h1>
-              <p className="lead">Thank you for helping. You can tell the researcher you've finished.</p>
+              <p className="lead">Thank you for helping. You can tell the researcher you have finished.</p>
             </>
           )}
         </div>
       )}
     </main>
+  );
+}
+
+function DecisionStrip({ d }: { d: Decision }) {
+  const changed = d.raw_action !== d.action;
+  return (
+    <aside className="demo-strip" aria-label="What SensAI decided (presenter view)">
+      <div className="demo-title">SensAI decided <span className="muted">· presenter view</span></div>
+      <div className="demo-flow">
+        <span className="demo-step">
+          <small>Stage 1 · {d.mode === "adaptive" ? "classifier" : "provisional rules"}</small>
+          <b>{demoStateLabel(d)}</b>
+        </span>
+        <span className="demo-arrow">→</span>
+        <span className="demo-step">
+          <small>DQN chose</small>
+          <b className={changed ? "struck" : ""}>{ACTION_TEXT[d.raw_action] ?? d.raw_action}</b>
+        </span>
+        {changed && (
+          <>
+            <span className="demo-arrow">→</span>
+            <span className="demo-step guard">
+              <small>Guardrail: {d.guardrail}</small>
+              <b>{ACTION_TEXT[d.action] ?? d.action}</b>
+            </span>
+          </>
+        )}
+        <span className="demo-arrow">→</span>
+        <span className="demo-step">
+          <small>{d.mode === "adaptive" ? "Next puzzle" : "Shadow mode"}</small>
+          <b>
+            {d.mode !== "adaptive"
+              ? "logged only, fixed form"
+              : d.next_level == null
+                ? "session ends"
+                : `level ${d.level} → ${d.next_level}, ${KIND_TEXT[d.next_kind ?? ""] ?? d.next_kind}`}
+          </b>
+        </span>
+      </div>
+      <div className="demo-model muted">model {d.model}</div>
+    </aside>
   );
 }

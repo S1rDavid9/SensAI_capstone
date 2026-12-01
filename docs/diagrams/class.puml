@@ -1,0 +1,96 @@
+@startuml
+!include _style.iuml
+skinparam classAttributeIconSize 0
+enum BehaviouralState {
+  ON_TASK
+  RUSHING
+  STRUGGLING
+  STUCK
+  --
+  dqn_slot : int
+}
+class LearnerHistory {
+  error_rate(n) : float
+  median_response_time(n) : float
+  answers_at_level(level) : int
+}
+class ObservationBuilder {
+  build(state, history) : 9 numbers
+}
+abstract class StateLabeler {
+  {abstract} label(history) : BehaviouralState
+  warm_up()
+}
+class RuleBasedLabeler
+class Stage1Labeler {
+  probabilities(history)
+}
+abstract class ActionScorer {
+  {abstract} scores(observation) : 8 numbers
+}
+class DQNPolicy
+abstract class GuardrailRule {
+  {abstract} ruled_out(state, difficulty)
+}
+class StateRule
+class DifficultyBoundsRule
+class Shield {
+  decide(observation, state, difficulty) : Decision
+}
+class Decision {
+  model : str
+  raw_action : str
+  action : str
+  guardrail : str
+  scores
+}
+abstract class SessionMode {
+  {abstract} first_question() : Question
+  {abstract} continue_after(...)
+}
+class ShadowMode
+class AdaptiveMode
+class CurriculumPlanner {
+  next_step(action, last, seen, seed) : NextStep
+}
+class QuestionBank {
+  get(id) : Question
+  at_level(level)
+  pilot_form()
+}
+class Question
+class LearningService {
+  join(code)
+  current(code, token)
+  answer(code, token, answer)
+  log_event(...)
+  hint(...)
+  checkin(...)
+  finish(...)
+}
+class Repositories
+
+StateLabeler <|-- RuleBasedLabeler
+StateLabeler <|-- Stage1Labeler
+ActionScorer <|-- DQNPolicy
+GuardrailRule <|-- StateRule
+GuardrailRule <|-- DifficultyBoundsRule
+SessionMode <|-- ShadowMode
+SessionMode <|-- AdaptiveMode
+
+LearningService --> SessionMode
+LearningService --> Shield
+LearningService --> ObservationBuilder
+LearningService --> Repositories
+LearningService --> QuestionBank
+SessionMode --> StateLabeler
+AdaptiveMode --> CurriculumPlanner
+CurriculumPlanner --> QuestionBank
+QuestionBank o-- Question
+Shield --> ActionScorer
+Shield o-- GuardrailRule
+Shield ..> Decision : creates
+StateLabeler ..> BehaviouralState : returns
+StateLabeler ..> LearnerHistory : reads
+ObservationBuilder ..> LearnerHistory
+@enduml

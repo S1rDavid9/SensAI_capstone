@@ -1,0 +1,20 @@
+@startuml
+!include _style.iuml
+top to bottom direction
+rectangle "Telemetry from the answers so far\n(errors, response times, hints, difficulty)" as T
+rectangle "Stage 1: logistic regression on error rate and\nmedian response time over the last five answers" as S1
+rectangle "Behavioural state\n(on task, rushing or struggling)" as ST
+rectangle "Observation: the state (four positions, one set to 1)\n+ five telemetry numbers" as OB
+rectangle "Stage 2: DQN, one value per action" as S2
+rectangle "Guardrails remove ruled-out actions" as G
+rectangle "Scaffolding action (one of eight)" as A
+rectangle "Curriculum planner (adaptive mode):\nnext question and support message" as P
+T --> S1
+S1 --> ST
+ST --> OB
+T --> OB
+OB --> S2
+S2 --> G
+G --> A
+A --> P
+@enduml

@@ -1,0 +1,24 @@
+@startgantt
+skinparam monochrome true
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 14
+skinparam dpi 200
+printscale weekly zoom 2
+Project starts 2026-09-14
+-- Planned (proposal) --
+[Ethics documents and consent forms (planned)] starts 2026-09-18 and ends 2026-09-25
+[Ethics approval and school recruitment (planned)] starts 2026-09-28 and ends 2026-10-06
+[Build logging application (planned)] starts 2026-09-28 and ends 2026-10-07
+[Pilot data collection (planned)] starts 2026-10-07 and ends 2026-10-14
+[Stage 1 classifier (planned)] starts 2026-10-22 and ends 2026-10-28
+[Plausibility evaluation (planned)] starts 2026-10-29 and ends 2026-11-04
+[Analysis and final report (planned)] starts 2026-11-05 and ends 2026-11-19
+-- Actual --
+[Build pilot application and simulator v2] starts 2026-10-05 and ends 2026-10-19
+[Ethics approval received] happens 2026-10-20
+[Pilot at Excella School] happens 2026-10-21
+[Stage 1 classifier and adaptive mode] starts 2026-10-22 and ends 2026-10-23
+[Testing and technical submission] starts 2026-10-23 and ends 2026-10-27
+[Plausibility ratings] starts 2026-10-23 and ends 2026-10-27
+[Final report] starts 2026-10-28 and ends 2026-11-06
+@endgantt

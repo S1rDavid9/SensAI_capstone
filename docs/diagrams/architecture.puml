@@ -1,0 +1,52 @@
+@startuml
+!include _style.iuml
+left to right direction
+actor "Learner" as L
+actor "Observer\n(researcher or teacher)" as O
+actor "Researcher" as R
+
+package "Browser (React + TypeScript)" {
+  [Learner screen] as LS
+  [Observer screen] as OS
+  [Researcher screen] as RS
+}
+
+package "Laptop server (Python)" {
+  [FastAPI routes\nschemas, access keys] as API
+  package "Services" {
+    [LearningService] as LSV
+    [SessionService] as SSV
+    [ObservationService] as OSV
+  }
+  package "Stage 1" {
+    [StateLabeler\nRuleBased | Stage1] as LAB
+  }
+  package "Stage 2" {
+    [Shield\nguardrail rules] as SH
+    [DQNPolicy\ntrained in simulation] as DQN
+  }
+  [SessionMode\nShadow | Adaptive] as MODE
+  [CurriculumPlanner\nnext question + message] as PL
+  [Repositories] as REP
+}
+database "SQLite\n(six tables)" as DB
+
+L --> LS
+O --> OS
+R --> RS
+LS --> API : JSON over HTTP\n(school Wi-Fi)
+OS --> API
+RS --> API
+API --> LSV
+API --> SSV
+API --> OSV
+LSV --> LAB
+LSV --> SH
+SH --> DQN
+LSV --> MODE
+MODE --> PL : adaptive only
+LSV --> REP
+SSV --> REP
+OSV --> REP
+REP --> DB
+@enduml

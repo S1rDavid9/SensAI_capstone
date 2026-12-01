@@ -125,6 +125,24 @@ def build() -> Path:
     return XLSX
 
 
+def guardrail_changes(df: pd.DataFrame, m: pd.DataFrame) -> dict:
+    """For the moments where a guardrail changed the action: what was replaced, by what,
+    and how the replacement was rated against the DQN's own choice."""
+    changed = m[m.guardrail_used]
+    guarded = df[df.version == "guarded"]
+    return {
+        "moments": len(changed),
+        "replaced_action": guarded.dqn_action.value_counts().to_dict(),
+        "replacement_action": guarded.final_action.value_counts().to_dict(),
+        "dqn_choice_ratings": {int(k): int(c) for k, c in changed.dqn_alone.value_counts().sort_index().items()},
+        "replacement_vs_dqn_choice": {
+            "better": int((changed.with_guardrails > changed.dqn_alone).sum()),
+            "same": int((changed.with_guardrails == changed.dqn_alone).sum()),
+            "worse": int((changed.with_guardrails < changed.dqn_alone).sum()),
+        },
+    }
+
+
 def score(path: Path = XLSX) -> dict:
     ws = load_workbook(path, data_only=True)["Rate here"]
     rows = list(ws.iter_rows(min_row=2, values_only=True))
@@ -163,6 +181,7 @@ def score(path: Path = XLSX) -> dict:
         "dqn_with_guardrails": summary(with_guardrails),
         "by_state (dqn alone)": {s: summary(g.dqn_alone) for s, g in dqn.groupby("state")},
         "by_state (with guardrails)": {s: summary(g.with_guardrails.dropna()) for s, g in m.groupby("state")},
+        "guardrail_changes": guardrail_changes(df, m),
         "note": "One rater (the researcher). Agreement with a second rater (weighted Cohen's kappa) needs the teacher's copy.",
     }
     out = ROOT / "analysis" / "results" / "plausibility.json"

@@ -1,0 +1,37 @@
+@startuml
+!include _style.iuml
+autonumber
+actor Learner
+participant "Learner screen\n(React)" as UI
+participant "FastAPI\n/api/learner" as API
+participant "LearningService" as SVC
+participant "StateLabeler\n(rules or Stage 1)" as LAB
+participant "ObservationBuilder" as OBS
+participant "Shield +\nDQNPolicy" as SH
+participant "SessionMode" as MODE
+database "SQLite" as DB
+
+Learner -> UI : types answer, presses Check
+UI -> API : POST /answer\n(answer, response time, time to first input)
+API -> SVC : answer(code, token, answer)
+SVC -> DB : check session and token
+SVC -> DB : store answer
+SVC -> LAB : label(history)
+LAB --> SVC : behavioural state
+SVC -> OBS : build(state, history)
+OBS --> SVC : 9-number observation
+SVC -> SH : decide(observation, state, difficulty)
+SH --> SVC : Decision (DQN choice, final action, guardrail reason)
+SVC -> DB : store decision
+SVC -> MODE : continue_after(decision)
+MODE --> SVC : next question and support\n(fixed form in shadow mode)
+SVC -> DB : advance session
+SVC --> API : correct?, check-in due?, finished?
+API --> UI : JSON response
+UI -> API : POST /question
+API -> SVC : current(code, token)
+SVC -> DB : read session
+SVC --> API : next question (+ support in adaptive mode)
+API --> UI : JSON response
+UI --> Learner : feedback, then next question
+@enduml

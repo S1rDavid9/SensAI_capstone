@@ -1,0 +1,7 @@
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam dpi 200
+skinparam roundCorner 4
+hide circle

@@ -1,0 +1,34 @@
+@startuml
+!include _style.iuml
+start
+:Learner submits an answer\n(answer, response time, time to first input);
+:Server checks the session code, token\nand question number;
+if (Valid request?) then (no)
+  :Return an error message;
+  stop
+else (yes)
+endif
+:Grade the answer and store it\n(answers table);
+:Stage 1: label the behavioural state\nfrom the last five answers;
+:Build the 9-number observation\n(state + five telemetry features);
+:Stage 2: DQN scores the eight actions;
+:Guardrails remove actions ruled out\nfor this state and difficulty;
+:Choose the highest-scoring allowed action;
+:Store the DQN's choice, the final action\nand any guardrail reason (decisions table);
+if (Session mode?) then (shadow (pilot))
+  :Next question from the fixed\n15-question pilot form;
+else (adaptive)
+  :Curriculum planner picks the next question\nand the support message or hint;
+endif
+if (Check-in due?\n(after questions 5, 10, 15)) then (yes)
+  :Show the check-in faces;
+else (no)
+endif
+if (Question 15 answered?) then (yes)
+  :Show the end screen;
+  stop
+else (no)
+  :Show the next question;
+  stop
+endif
+@enduml

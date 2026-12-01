@@ -1,0 +1,81 @@
+@startuml
+!include _style.iuml
+hide methods
+entity sessions {
+  * id : INTEGER <<PK>>
+  --
+  participant_code : TEXT <<unique>>
+  guardian_consent : INTEGER
+  learner_assent : INTEGER
+  consent_recorded_by : TEXT
+  mode : TEXT (shadow | adaptive)
+  status : TEXT
+  learner_token : TEXT
+  current_index : INTEGER
+  current_question_id : TEXT
+  pending_support : TEXT
+  notes : TEXT
+  created_ms, started_ms, finished_ms : INTEGER
+}
+entity answers {
+  * id : INTEGER <<PK>>
+  --
+  session_id : INTEGER <<FK>>
+  question_index : INTEGER
+  question_id : TEXT
+  kind : TEXT
+  difficulty : INTEGER
+  given : TEXT
+  correct : INTEGER
+  response_time_ms : INTEGER
+  first_input_ms : INTEGER
+  hints_used : INTEGER
+  shown_client_ms, answered_client_ms : INTEGER
+  server_ms : INTEGER
+}
+entity events {
+  * id : INTEGER <<PK>>
+  --
+  session_id : INTEGER <<FK>>
+  type : TEXT
+  question_index : INTEGER
+  client_ms, server_ms : INTEGER
+  payload : TEXT (JSON)
+}
+entity checkins {
+  * id : INTEGER <<PK>>
+  --
+  session_id : INTEGER <<FK>>
+  after_question : INTEGER
+  choice : TEXT (easy | good | hard | lost)
+  client_ms, server_ms : INTEGER
+}
+entity observations {
+  * id : INTEGER <<PK>>
+  --
+  session_id : INTEGER <<FK>>
+  observer : TEXT
+  code : TEXT
+  client_ms, server_ms : INTEGER
+}
+entity decisions {
+  * id : INTEGER <<PK>>
+  --
+  session_id : INTEGER <<FK>>
+  question_index : INTEGER
+  state : TEXT
+  state_source : TEXT
+  observation : TEXT (9 numbers)
+  model : TEXT
+  raw_action_index, raw_action_name
+  action_index, action_name
+  guardrail : TEXT
+  q_values : TEXT
+  server_ms : INTEGER
+}
+sessions ||--o{ answers
+sessions ||--o{ events
+sessions ||--o{ checkins
+sessions ||--o{ observations
+sessions ||--o{ decisions
+@enduml

@@ -83,5 +83,25 @@
       }
     }
   },
+  "guardrail_changes": {
+    "moments": 18,
+    "replaced_action": {
+      "decrease_difficulty": 18
+    },
+    "replacement_action": {
+      "offer_hint": 14,
+      "repeat_simplified": 4
+    },
+    "dqn_choice_ratings": {
+      "1": 8,
+      "2": 8,
+      "3": 2
+    },
+    "replacement_vs_dqn_choice": {
+      "better": 2,
+      "same": 12,
+      "worse": 4
+    }
+  },
   "note": "One rater (the researcher). Agreement with a second rater (weighted Cohen's kappa) needs the teacher's copy."
 }

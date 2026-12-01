@@ -64,7 +64,7 @@ class LearningService:
             repos = Repositories(con)
             s = repos.sessions.by_code(code.strip())
             if not s:
-                raise NotFound("That code doesn't match a session. Check it with the researcher.")
+                raise NotFound("That code does not match a session. Check it with the researcher.")
             if s["status"] not in ("ready", "active"):
                 raise Conflict("This session has already finished.")
             token = secrets.token_urlsafe(24)
@@ -126,7 +126,7 @@ class LearningService:
             history = repos.answers.history(s["id"])
             state = mode.labeler.label(history)
             observation = self.observations.build(state, history)
-            decision = self.shield.decide(observation, state, question.difficulty)
+            decision = self.shield.decide(observation, state, question.difficulty, last_correct=correct)
             repos.decisions.add(session_id=s["id"], question_index=a.question_index, state=state.value,
                                 state_source=mode.labeler.source,
                                 observation=[round(float(v), 4) for v in observation], decision=decision)
@@ -136,9 +136,21 @@ class LearningService:
             next_index = a.question_index + 1
             repos.sessions.advance(s["id"], next_index, nxt.next_question.id if nxt.next_question else None,
                                    nxt.support)
-            return {"correct": correct, "correct_answer": question.answer,
-                    "checkin_due": a.question_index in CHECKIN_AFTER,
-                    "finished": next_index >= SESSION_LENGTH, "next_index": next_index}
+            nq = nxt.next_question
+            result = {"correct": correct, "correct_answer": question.answer,
+                      "checkin_due": a.question_index in CHECKIN_AFTER,
+                      "finished": next_index >= SESSION_LENGTH, "next_index": next_index}
+            if s["mode"] == "adaptive":
+                # Shown only in the presenter view (?demo=1). In shadow mode the
+                # decision never leaves the server (see test_shadow_mode_never_reaches_the_learner).
+                result["decision"] = {"mode": s["mode"], "state": state.value, "state_source": mode.labeler.source,
+                                      "raw_action": decision.raw_action, "action": decision.action,
+                                      "guardrail": decision.guardrail, "model": decision.model,
+                                      "level": question.difficulty,
+                                      "next_level": nq.difficulty if nq else None,
+                                      "next_kind": nq.kind if nq else None,
+                                      "badge": (nxt.support or {}).get("badge")}
+            return result
 
     def checkin(self, code: str, token: str, after_question: int, choice: str, client_ms: int | None) -> None:
         if choice not in CHECKIN_CHOICES:

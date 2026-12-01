@@ -1,0 +1,34 @@
+{
+  "error_rate_vs_self_report": {
+    "needs_support_blocks": 11,
+    "other_blocks": 81,
+    "standardised_difference_sd": 1.46,
+    "mann_whitney_u": 780.0,
+    "p_value": 5.3e-05
+  },
+  "struggling_response_times": {
+    "hard": {
+      "blocks": 4,
+      "mean_of_block_median_rt_s": 69.4,
+      "mean_error_rate": 0.6
+    },
+    "lost": {
+      "blocks": 7,
+      "mean_of_block_median_rt_s": 23.3,
+      "mean_error_rate": 0.74
+    }
+  },
+  "stage1_vs_observation": {
+    "observation_codes": 24,
+    "learners_observed": 12,
+    "matched": 24,
+    "agreed_with_stage1": 5,
+    "observer_said_struggling_or_stuck": 15
+  },
+  "session_minutes": {
+    "finished_sessions": 30,
+    "median": 10.8,
+    "min": 5.7,
+    "max": 20.4
+  }
+}

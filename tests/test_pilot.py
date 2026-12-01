@@ -130,6 +130,14 @@ def test_stage1_labeler_follows_error_rate():
     assert abs(sum(stage1.probabilities(all_wrong).values()) - 1) < 1e-6
 
 
+def test_stage1_smoothing_two_wrong_in_a_row_means_needs_support():
+    # After a run of right answers the five-answer window still looks fine,
+    # but the live labeller treats two wrong answers in a row as needing support.
+    h = history(*[dict(correct=True, response_time_s=6.0)] * 4, dict(correct=False), dict(correct=False))
+    assert Stage1Labeler(smooth=True).label(h) == S.STRUGGLING
+    assert Stage1Labeler(smooth=True).source != Stage1Labeler().source
+
+
 def test_observation_matches_dqn_input():
     obs = ObservationBuilder().build(S.RUSHING, history(dict(difficulty=5, hints_used=10, response_time_s=80)))
     assert obs.shape == (9,) and list(obs[:4]) == [0, 1, 0, 0]
@@ -148,13 +156,35 @@ def test_shield_passes_allowed_choice_through():
 def test_shield_replaces_ruled_out_choice_with_next_best():
     d = Shield(FixedScorer("decrease_difficulty", "offer_hint")).decide(np.zeros(9), S.ON_TASK, 3)
     assert d.raw_action == "decrease_difficulty" and d.action == "offer_hint"
-    assert d.guardrail == "don't make it easier for a learner who is coping"
+    assert d.guardrail == "do not make it easier for a learner who is coping"
 
 
 @pytest.mark.parametrize("state", [S.STUCK, S.STRUGGLING])
 def test_shield_never_moves_on_or_raises_difficulty_when_learner_is_lost(state):
     scorer = FixedScorer("advance_topic", "increase_difficulty", "introduce_challenge", "add_encouragement")
     assert Shield(scorer).decide(np.zeros(9), state, 3).action == "add_encouragement"
+
+
+def test_report_shield_unchanged_for_reproducibility():
+    # The analysis scripts use Shield(...) with the report's rules: no wrong-answer
+    # rule and no fixed fallback, so the report's figures still reproduce.
+    d = Shield(FixedScorer("increase_difficulty")).decide(np.zeros(9), S.RUSHING, 3, last_correct=False)
+    assert d.action == "increase_difficulty"
+    d = Shield(FixedScorer("repeat_simplified")).decide(np.zeros(9), S.ON_TASK, 3)
+    assert d.action == "repeat_simplified"
+
+
+def test_live_shield_never_pushes_on_after_a_wrong_answer():
+    scorer = FixedScorer("increase_difficulty", "introduce_challenge", "advance_topic", "offer_hint")
+    d = Shield.live(scorer).decide(np.zeros(9), S.RUSHING, 3, last_correct=False)
+    assert d.action == "offer_hint" and d.guardrail == "do not make it harder right after a wrong answer"
+    assert Shield.live(scorer).decide(np.zeros(9), S.RUSHING, 3, last_correct=True).action == "increase_difficulty"
+
+
+def test_live_shield_keeps_coping_learners_at_their_level():
+    for raw in ("decrease_difficulty", "repeat_simplified"):
+        d = Shield.live(FixedScorer(raw, "offer_hint")).decide(np.zeros(9), S.ON_TASK, 3)
+        assert d.raw_action == raw and d.action == "change_task_type"
 
 
 def test_difficulty_bounds_rule():
@@ -362,7 +392,7 @@ def test_adaptive_session_adapts_and_explains(client):
     assert all("support" in x and x["support"]["message"] for x in seen[1:])
     assert max(bank.get(i).difficulty for i in ids) > 1                # difficulty rose
     d = client.get(f"/api/researcher/sessions/{s['id']}", headers=KEY).json()
-    assert {x["state_source"] for x in d["decisions"]} == {"stage1_logreg_v1"}
+    assert {x["state_source"] for x in d["decisions"]} == {"stage1_logreg_v1_smoothed2_rules"}
     assert [a["question_id"] for a in d["answers"]] == ids
 
 

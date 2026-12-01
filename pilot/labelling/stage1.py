@@ -28,10 +28,16 @@ CLASS_TO_STATE = {
 
 
 class Stage1Labeler(StateLabeler):
-    source = "stage1_logreg_v1"
+    """`smooth=False` is the classifier as evaluated in the report: one label
+    from the last five answers. `smooth=True` is what the prototype uses since
+    the defense: probabilities averaged over this answer and the one before, so
+    a single answer near the boundary does not flip the label, and two wrong
+    answers in a row always mean the learner needs support."""
 
-    def __init__(self, model_path: Path = DEFAULT_MODEL) -> None:
+    def __init__(self, model_path: Path = DEFAULT_MODEL, smooth: bool = False) -> None:
         self.model_path = model_path
+        self.smooth = smooth
+        self.source = "stage1_logreg_v1_smoothed2_rules" if smooth else "stage1_logreg_v1"
 
     @cached_property
     def _bundle(self) -> dict:
@@ -59,4 +65,11 @@ class Stage1Labeler(StateLabeler):
 
     def label(self, history: LearnerHistory) -> BehaviouralState:
         probs = self.probabilities(history)
+        if self.smooth:
+            if len(history.answers) > 1:
+                before = self.probabilities(LearnerHistory(history.answers[:-1]))
+                probs = {k: (probs[k] + before.get(k, 0.0)) / 2 for k in probs}
+            last_two = history.answers[-2:]
+            if len(last_two) == 2 and not any(a.correct for a in last_two):
+                return CLASS_TO_STATE["needs_support"]
         return CLASS_TO_STATE[max(probs, key=probs.get)]

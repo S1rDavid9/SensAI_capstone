@@ -31,7 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     policy = DQNPolicy(settings.policy_version)
     modes = {
         "shadow": ShadowMode(bank, RuleBasedLabeler()),
-        "adaptive": AdaptiveMode(bank, Stage1Labeler(), CurriculumPlanner(bank)),
+        "adaptive": AdaptiveMode(bank, Stage1Labeler(smooth=True), CurriculumPlanner(bank)),
     }
     keys = KeyGuard(settings.researcher_key, settings.observer_key)
 
@@ -52,7 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(shared_router())
     app.include_router(researcher_router(SessionService(db), keys))
     app.include_router(observer_router(ObservationService(db), keys))
-    app.include_router(learner_router(LearningService(db, bank, modes, Shield(policy))))
+    app.include_router(learner_router(LearningService(db, bank, modes, Shield.live(policy))))
 
     if settings.web_dist.exists():
         dist = settings.web_dist.resolve()

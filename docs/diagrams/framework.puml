@@ -1,0 +1,44 @@
+@startuml
+!include _style.iuml
+left to right direction
+skinparam rectangle {
+  RoundCorner 4
+}
+
+package "Interaction features" {
+  rectangle "Very short response time,\noften wrong" as F1
+  rectangle "Repeated errors,\nslow answers" as F2
+  rectangle "Long pause,\nno input" as F3
+  rectangle "Moderate response time,\nmostly correct" as F4
+}
+package "Behavioural indicators" {
+  rectangle "Rapid guessing,\nlow effort" as I1
+  rectangle "Effortful but\nunsuccessful work" as I2
+  rectangle "Not attempting\nthe task" as I3
+  rectangle "Sustained\nparticipation" as I4
+}
+package "Engagement-risk states" {
+  rectangle "Rushing" as S1
+  rectangle "Struggling" as S2
+  rectangle "Stuck" as S3
+  rectangle "On task" as S4
+}
+package "Kind of support" {
+  rectangle "Challenge or\nmove on" as A1
+  rectangle "Simplify, hint,\nencourage" as A2
+  rectangle "Hint or\nencourage" as A3
+  rectangle "Continue or\nmove on" as A4
+}
+F1 --> I1
+F2 --> I2
+F3 ..> I3 : assumption
+F4 --> I4
+I1 --> S1
+I2 --> S2
+I3 --> S3
+I4 --> S4
+S1 --> A1
+S2 --> A2
+S3 --> A3
+S4 --> A4
+@enduml
